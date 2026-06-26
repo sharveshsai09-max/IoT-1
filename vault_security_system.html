@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VAULT-7 // Intrusion Detection Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0c0f;
+    --panel:#13161b;
+    --panel-2:#191d24;
+    --border:#2a2f37;
+    --steel:#3c434c;
+    --steel-light:#5a626c;
+    --text:#e7eaee;
+    --text-dim:#8990a0;
+    --amber:#ffb13d;
+    --amber-dim:#5c4520;
+    --green:#34d399;
+    --green-dim:#163c2f;
+    --red:#ff4444;
+    --red-dim:#4a1414;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:transparent;}
+  body{
+    font-family:'JetBrains Mono', monospace;
+    color:var(--text);
+    background:radial-gradient(ellipse at 50% -10%, #161a20 0%, var(--bg) 60%);
+    min-height:100vh;
+    padding:28px 16px 60px;
+  }
+
+  .wrap{max-width:980px;margin:0 auto;}
+
+  /* ---------- Header ---------- */
+  header{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:16px;
+    flex-wrap:wrap;
+    border-bottom:1px solid var(--border);
+    padding-bottom:18px;
+    margin-bottom:22px;
+  }
+  .brand h1{
+    font-family:'Oswald', sans-serif;
+    font-weight:700;
+    letter-spacing:.06em;
+    font-size:26px;
+    margin:0 0 4px;
+    text-transform:uppercase;
+    color:var(--text);
+  }
+  .brand h1 span{color:var(--amber);}
+  .brand p{margin:0;color:var(--text-dim);font-size:12.5px;letter-spacing:.03em;}
+
+  .leds{display:flex;gap:18px;align-items:center;}
+  .led-unit{display:flex;flex-direction:column;align-items:center;gap:6px;}
+  .led-unit label{font-size:10px;letter-spacing:.12em;color:var(--text-dim);font-family:'Oswald',sans-serif;}
+  .led{
+    width:16px;height:16px;border-radius:50%;
+    background:#21252b;
+    border:1px solid var(--border);
+    box-shadow:inset 0 0 4px #000;
+    transition:background .25s, box-shadow .25s;
+  }
+  .led.on-green{background:var(--green);box-shadow:0 0 10px 3px rgba(52,211,153,.65), inset 0 0 4px rgba(0,0,0,.3);}
+  .led.on-amber{background:var(--amber);box-shadow:0 0 10px 3px rgba(255,177,61,.7), inset 0 0 4px rgba(0,0,0,.3);animation:pulseSoft 1s ease-in-out infinite;}
+  .led.on-red{background:var(--red);box-shadow:0 0 12px 4px rgba(255,68,68,.8), inset 0 0 4px rgba(0,0,0,.3);animation:blinkHard .35s steps(1) infinite;}
+
+  @keyframes pulseSoft{0%,100%{opacity:1;}50%{opacity:.45;}}
+  @keyframes blinkHard{0%,49%{opacity:1;}50%,100%{opacity:.25;}}
+
+  /* ---------- Main grid ---------- */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+  @media (max-width:760px){.grid{grid-template-columns:1fr;}}
+
+  .panel{
+    background:linear-gradient(180deg, var(--panel), var(--panel-2));
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:20px;
+  }
+  .panel h2{
+    font-family:'Oswald',sans-serif;
+    font-size:13px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--text-dim);
+    margin:0 0 16px;
+  }
+
+  /* ---------- Vault dial ---------- */
+  .dial-panel{display:flex;flex-direction:column;align-items:center;}
+  .dial-stage{position:relative;width:240px;height:240px;}
+  .dial-status-text{
+    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    font-family:'Oswald',sans-serif;text-align:center;pointer-events:none;
+  }
+  .dial-status-text .state{font-size:17px;font-weight:600;letter-spacing:.08em;}
+  .dial-status-text .sub{font-size:10px;color:var(--text-dim);letter-spacing:.1em;margin-top:4px;}
+  .countdown{
+    font-family:'JetBrains Mono',monospace;font-size:30px;font-weight:700;color:var(--amber);
+    margin-top:2px;min-height:34px;
+  }
+
+  .handle-group{transition:transform .6s cubic-bezier(.2,.8,.2,1);}
+  @media (prefers-reduced-motion: reduce){.handle-group{transition:none;}}
+
+  .ring-pulse{opacity:0;}
+  .ring-pulse.show{animation:ringPulse 1.4s ease-out infinite;}
+  @keyframes ringPulse{
+    0%{opacity:.65;stroke-width:3;r:60;}
+    100%{opacity:0;stroke-width:0;r:118;}
+  }
+  .alarm-flash{opacity:0;}
+  .alarm-flash.show{animation:alarmFlash .5s steps(1) infinite;}
+  @keyframes alarmFlash{0%,49%{opacity:.9;}50%,100%{opacity:0;}}
+
+  /* ---------- Controls panel ---------- */
+  .control-panel{display:flex;flex-direction:column;gap:18px;}
+
+  .arm-btn{
+    font-family:'Oswald',sans-serif;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
+    font-size:14px;padding:14px;border-radius:8px;border:1px solid var(--border);
+    cursor:pointer;width:100%;transition:filter .15s, transform .05s;
+  }
+  .arm-btn:active{transform:scale(.98);}
+  .arm-btn.armed{background:linear-gradient(180deg,#3a1414,#2a0f0f);border-color:#5a2020;color:var(--red);}
+  .arm-btn.disarmed{background:linear-gradient(180deg,#103a26,#0d2b1d);border-color:#1f5c3e;color:var(--green);}
+  .arm-btn:hover{filter:brightness(1.15);}
+  .arm-btn:disabled{opacity:.5;cursor:not-allowed;}
+
+  .motion-btn{
+    font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:.04em;
+    padding:11px;border-radius:8px;border:1px dashed var(--steel);
+    background:var(--panel-2);color:var(--text);cursor:pointer;width:100%;
+  }
+  .motion-btn:hover:not(:disabled){border-color:var(--amber);color:var(--amber);}
+  .motion-btn:disabled{opacity:.4;cursor:not-allowed;}
+
+  .auto-row{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text-dim);}
+  .auto-row input{accent-color:var(--amber);}
+
+  /* ---------- Keypad ---------- */
+  .keypad-section{border-top:1px solid var(--border);padding-top:16px;}
+  .code-display{
+    display:flex;gap:10px;justify-content:center;margin-bottom:14px;
+  }
+  .code-dot{
+    width:34px;height:40px;border:1px solid var(--steel);border-radius:6px;
+    display:flex;align-items:center;justify-content:center;font-size:18px;
+    background:#0d1014;color:var(--amber);
+  }
+  .keypad-grid{
+    display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;
+  }
+  .key{
+    font-family:'JetBrains Mono',monospace;font-size:16px;
+    padding:13px 0;border-radius:7px;border:1px solid var(--border);
+    background:#1c2026;color:var(--text);cursor:pointer;
+  }
+  .key:hover:not(:disabled){border-color:var(--steel-light);background:#222730;}
+  .key:active:not(:disabled){transform:scale(.95);}
+  .key:disabled{opacity:.35;cursor:not-allowed;}
+  .key.fn{color:var(--text-dim);font-size:12px;}
+  .keypad-grid.disabled{filter:grayscale(.6);opacity:.55;}
+  .key:focus-visible, .arm-btn:focus-visible, .motion-btn:focus-visible{outline:2px solid var(--amber);outline-offset:2px;}
+
+  .hint{font-size:10.5px;color:var(--text-dim);text-align:center;margin-top:10px;min-height:14px;}
+
+  /* ---------- Admin / passcode change ---------- */
+  details.admin{margin-top:6px;}
+  details.admin summary{cursor:pointer;font-size:11px;color:var(--text-dim);letter-spacing:.05em;}
+  .admin-form{display:flex;flex-direction:column;gap:8px;margin-top:10px;}
+  .admin-form input{
+    background:#0d1014;border:1px solid var(--border);color:var(--text);
+    font-family:'JetBrains Mono',monospace;padding:8px;border-radius:6px;font-size:12px;letter-spacing:.1em;
+  }
+  .admin-form button{
+    background:var(--panel-2);border:1px solid var(--border);color:var(--text);
+    padding:8px;border-radius:6px;font-size:11px;cursor:pointer;font-family:'Oswald',sans-serif;letter-spacing:.05em;
+  }
+  .admin-form button:hover{border-color:var(--steel-light);}
+
+  /* ---------- Log panel ---------- */
+  .log-panel{margin-top:20px;}
+  .log-list{
+    height:190px;overflow-y:auto;display:flex;flex-direction:column-reverse;gap:6px;
+    font-size:12px;padding-right:4px;
+  }
+  .log-list::-webkit-scrollbar{width:6px;}
+  .log-list::-webkit-scrollbar-thumb{background:var(--steel);border-radius:3px;}
+  .log-row{display:flex;gap:10px;border-bottom:1px dotted #20242a;padding-bottom:5px;}
+  .log-time{color:var(--text-dim);flex-shrink:0;}
+  .log-msg.info{color:var(--text);}
+  .log-msg.ok{color:var(--green);}
+  .log-msg.warn{color:var(--amber);}
+  .log-msg.bad{color:var(--red);}
+
+  /* ---------- Footer / hardware mapping ---------- */
+  footer{margin-top:26px;border-top:1px solid var(--border);padding-top:16px;}
+  footer h3{font-family:'Oswald',sans-serif;font-size:11px;letter-spacing:.12em;color:var(--text-dim);text-transform:uppercase;margin:0 0 10px;}
+  .map-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;}
+  .map-item{
+    background:var(--panel-2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:11.5px;
+  }
+  .map-item b{color:var(--text);display:block;font-size:12px;margin-bottom:3px;}
+  .map-item span{color:var(--text-dim);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <h1>VAULT<span>-7</span> SECURITY CONSOLE</h1>
+      <p>Motion + keypad intrusion detection — software/IoT simulation</p>
+    </div>
+    <div class="leds">
+      <div class="led-unit"><div class="led" id="ledSystem"></div><label>SYSTEM</label></div>
+      <div class="led-unit"><div class="led" id="ledMotion"></div><label>MOTION</label></div>
+      <div class="led-unit"><div class="led" id="ledAlarm"></div><label>ALARM</label></div>
+    </div>
+  </header>
+
+  <div class="grid">
+
+    <!-- VAULT DIAL -->
+    <div class="panel dial-panel">
+      <h2 style="align-self:flex-start;">Vault status</h2>
+      <div class="dial-stage">
+        <svg viewBox="0 0 240 240" width="240" height="240">
+          <circle cx="120" cy="120" r="110" fill="#0d1014" stroke="#2a2f37" stroke-width="2"/>
+          <circle cx="120" cy="120" r="118" id="ringPulse" class="ring-pulse" fill="none" stroke="#ffb13d" stroke-width="3"/>
+          <circle cx="120" cy="120" r="110" id="alarmFlashRing" class="alarm-flash" fill="none" stroke="#ff4444" stroke-width="6"/>
+          <g id="ticks" stroke="#3c434c" stroke-width="2"></g>
+          <circle cx="120" cy="120" r="78" fill="#15181d" stroke="#2a2f37" stroke-width="1.5"/>
+          <g class="handle-group" id="handleGroup" transform-origin="120 120">
+            <rect x="115" y="46" width="10" height="64" rx="3" fill="#5a626c"/>
+            <circle cx="120" cy="120" r="14" fill="#3c434c" stroke="#5a626c" stroke-width="1.5"/>
+          </g>
+        </svg>
+        <div class="dial-status-text">
+          <div class="state" id="dialState">DISARMED</div>
+          <div class="sub" id="dialSub">vault unlocked</div>
+          <div class="countdown" id="countdownText"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTROLS -->
+    <div class="panel control-panel">
+      <h2>Controls</h2>
+
+      <button class="arm-btn disarmed" id="armBtn">Arm system</button>
+      <button class="motion-btn" id="motionBtn" disabled>Trigger motion sensor (simulate PIR)</button>
+      <label class="auto-row"><input type="checkbox" id="autoMotion"> Auto-trigger motion randomly (unattended demo mode)</label>
+
+      <div class="keypad-section">
+        <div class="code-display" id="codeDisplay"></div>
+        <div class="keypad-grid disabled" id="keypadGrid"></div>
+        <div class="hint" id="keyHint">Arm the system to enable the keypad</div>
+
+        <details class="admin">
+          <summary>⚙ Admin — change passcode</summary>
+          <div class="admin-form">
+            <input type="password" id="curCode" placeholder="Current 4-digit code" maxlength="4" inputmode="numeric">
+            <input type="password" id="newCode" placeholder="New 4-digit code" maxlength="4" inputmode="numeric">
+            <input type="password" id="confirmCode" placeholder="Confirm new code" maxlength="4" inputmode="numeric">
+            <button id="changeCodeBtn">Update passcode</button>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOG -->
+  <div class="panel log-panel">
+    <h2>Event log <span style="float:right;cursor:pointer;color:var(--text-dim);font-size:11px;" id="resetBtn">↺ reset demo</span></h2>
+    <div class="log-list" id="logList"></div>
+  </div>
+
+  <footer>
+    <h3>Hardware equivalent (for IoT hardware build-out)</h3>
+    <div class="map-grid">
+      <div class="map-item"><b>Motion sensor</b><span>PIR module (HC-SR501) → digital input pin</span></div>
+      <div class="map-item"><b>Keypad</b><span>4×4 matrix keypad → row/column GPIO scan</span></div>
+      <div class="map-item"><b>Controller</b><span>Arduino Uno / ESP32 (Wi-Fi for remote alert)</span></div>
+      <div class="map-item"><b>Alarm output</b><span>Active buzzer + red LED on relay/transistor</span></div>
+      <div class="map-item"><b>Status LEDs</b><span>Green/Amber/Red LEDs on digital output pins</span></div>
+      <div class="map-item"><b>Optional</b><span>ESP32 + Wi-Fi → push notification / cloud log (MQTT)</span></div>
+    </div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  // ---------- State ----------
+  let passcode = "1234";
+  let armed = false;
+  let motionActive = false;
+  let alarmActive = false;
+  let entered = "";
+  let failedAttempts = 0;
+  let entryRemaining = 0;
+  let entryTimerId = null;
+  let autoMotionTimerId = null;
+  let sirenIntervalId = null;
+  let audioCtx = null;
+
+  const ENTRY_DELAY = 10; // seconds to enter code after motion before alarm fires
+  const MAX_ATTEMPTS = 3;
+
+  // ---------- DOM refs ----------
+  const armBtn = document.getElementById('armBtn');
+  const motionBtn = document.getElementById('motionBtn');
+  const autoMotion = document.getElementById('autoMotion');
+  const keypadGrid = document.getElementById('keypadGrid');
+  const codeDisplay = document.getElementById('codeDisplay');
+  const keyHint = document.getElementById('keyHint');
+  const logList = document.getElementById('logList');
+  const resetBtn = document.getElementById('resetBtn');
+  const ledSystem = document.getElementById('ledSystem');
+  const ledMotion = document.getElementById('ledMotion');
+  const ledAlarm = document.getElementById('ledAlarm');
+  const handleGroup = document.getElementById('handleGroup');
+  const dialState = document.getElementById('dialState');
+  const dialSub = document.getElementById('dialSub');
+  const countdownText = document.getElementById('countdownText');
+  const ringPulse = document.getElementById('ringPulse');
+  const alarmFlashRing = document.getElementById('alarmFlashRing');
+  const ticksG = document.getElementById('ticks');
+  const curCodeIn = document.getElementById('curCode');
+  const newCodeIn = document.getElementById('newCode');
+  const confirmCodeIn = document.getElementById('confirmCode');
+  const changeCodeBtn = document.getElementById('changeCodeBtn');
+
+  // ---------- Build dial ticks ----------
+  (function buildTicks(){
+    const cx = 120, cy = 120, rOuter = 108, rInner = 98;
+    let html = "";
+    for(let i=0;i<24;i++){
+      const a = (i / 24) * Math.PI * 2;
+      const x1 = cx + rInner*Math.cos(a), y1 = cy + rInner*Math.sin(a);
+      const x2 = cx + rOuter*Math.cos(a), y2 = cy + rOuter*Math.sin(a);
+      html += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}"/>`;
+    }
+    ticksG.innerHTML = html;
+  })();
+
+  // ---------- Build keypad ----------
+  const keys = ["1","2","3","4","5","6","7","8","9","⌫","0","✕"];
+  keys.forEach(k=>{
+    const b = document.createElement('button');
+    b.className = "key" + (k==="⌫"||k==="✕" ? " fn" : "");
+    b.textContent = k;
+    b.dataset.key = k;
+    b.disabled = true;
+    b.addEventListener('click', ()=>onKey(k));
+    keypadGrid.appendChild(b);
+  });
+
+  function renderCodeDots(){
+    codeDisplay.innerHTML = "";
+    for(let i=0;i<4;i++){
+      const d = document.createElement('div');
+      d.className = "code-dot";
+      d.textContent = entered.length > i ? "●" : "";
+      codeDisplay.appendChild(d);
+    }
+  }
+  renderCodeDots();
+
+  // ---------- Audio ----------
+  function ctx(){
+    if(!audioCtx){ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }
+    return audioCtx;
+  }
+  function beep(freq, dur, type, vol){
+    try{
+      const ac = ctx();
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.value = freq;
+      gain.gain.value = vol||0.06;
+      osc.connect(gain); gain.connect(ac.destination);
+      osc.start();
+      gain.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+      osc.stop(ac.currentTime + dur + 0.02);
+    }catch(e){}
+  }
+  function playKeyTone(){ beep(800, 0.05, 'sine', 0.04); }
+  function playError(){ beep(220, 0.18, 'sawtooth', 0.07); setTimeout(()=>beep(180,0.2,'sawtooth',0.07),120); }
+  function playSuccess(){ beep(660,0.08,'sine',0.06); setTimeout(()=>beep(880,0.12,'sine',0.06),90); }
+  function startSiren(){
+    stopSiren();
+    let high = true;
+    sirenIntervalId = setInterval(()=>{
+      beep(high?1000:650, 0.28, 'square', 0.05);
+      high = !high;
+    }, 280);
+  }
+  function stopSiren(){ if(sirenIntervalId){ clearInterval(sirenIntervalId); sirenIntervalId=null; } }
+
+  // ---------- Logging ----------
+  function log(msg, type){
+    const row = document.createElement('div');
+    row.className = "log-row";
+    const t = document.createElement('span');
+    t.className = "log-time";
+    t.textContent = new Date().toLocaleTimeString();
+    const m = document.createElement('span');
+    m.className = "log-msg " + (type||"info");
+    m.textContent = msg;
+    row.appendChild(t); row.appendChild(m);
+    logList.appendChild(row);
+    logList.scrollTop = logList.scrollHeight;
+  }
+
+  // ---------- UI sync ----------
+  function syncUI(){
+    // LEDs
+    ledSystem.className = "led" + (armed ? " on-green" : "");
+    ledMotion.className = "led" + (motionActive ? " on-amber" : "");
+    ledAlarm.className = "led" + (alarmActive ? " on-red" : "");
+
+    // Arm button
+    if(alarmActive){
+      armBtn.textContent = "Alarm active — enter code to reset";
+      armBtn.className = "arm-btn armed";
+      armBtn.disabled = true;
+    } else if(armed){
+      armBtn.textContent = "Disarm via keypad below";
+      armBtn.className = "arm-btn armed";
+      armBtn.disabled = true;
+    } else {
+      armBtn.textContent = "Arm system";
+      armBtn.className = "arm-btn disarmed";
+      armBtn.disabled = false;
+    }
+
+    motionBtn.disabled = !armed || alarmActive;
+
+    // Keypad enable
+    const enableKeys = armed;
+    keypadGrid.classList.toggle('disabled', !enableKeys);
+    [...keypadGrid.children].forEach(b => b.disabled = !enableKeys);
+    keyHint.textContent = !armed
+      ? "Arm the system to enable the keypad"
+      : alarmActive
+        ? "Enter passcode to silence alarm and disarm"
+        : motionActive
+          ? "Motion detected — enter passcode before timer runs out"
+          : "System armed — enter passcode to disarm";
+
+    // Dial
+    if(alarmActive){
+      handleGroup.style.transform = "rotate(0deg)";
+      dialState.textContent = "ALARM";
+      dialState.style.color = "var(--red)";
+      dialSub.textContent = "intruder alert";
+      alarmFlashRing.classList.add('show');
+      ringPulse.classList.remove('show');
+    } else if(motionActive){
+      handleGroup.style.transform = "rotate(35deg)";
+      dialState.textContent = "ARMED";
+      dialState.style.color = "var(--amber)";
+      dialSub.textContent = "motion detected";
+      ringPulse.classList.add('show');
+      alarmFlashRing.classList.remove('show');
+    } else if(armed){
+      handleGroup.style.transform = "rotate(90deg)";
+      dialState.textContent = "ARMED";
+      dialState.style.color = "var(--green)";
+      dialSub.textContent = "vault locked";
+      ringPulse.classList.remove('show');
+      alarmFlashRing.classList.remove('show');
+    } else {
+      handleGroup.style.transform = "rotate(0deg)";
+      dialState.textContent = "DISARMED";
+      dialState.style.color = "var(--text)";
+      dialSub.textContent = "vault unlocked";
+      ringPulse.classList.remove('show');
+      alarmFlashRing.classList.remove('show');
+    }
+
+    countdownText.textContent = motionActive && !alarmActive ? String(entryRemaining).padStart(2,'0') : "";
+    renderCodeDots();
+  }
+
+  // ---------- Core actions ----------
+  function armSystem(){
+    armed = true;
+    motionActive = false;
+    alarmActive = false;
+    entered = "";
+    failedAttempts = 0;
+    stopSiren();
+    log("System armed — vault monitoring active", "ok");
+    syncUI();
+  }
+
+  function fullDisarm(reason){
+    armed = false;
+    motionActive = false;
+    alarmActive = false;
+    entered = "";
+    failedAttempts = 0;
+    clearEntryTimer();
+    stopSiren();
+    log(reason || "System disarmed", "ok");
+    syncUI();
+  }
+
+  function clearEntryTimer(){
+    if(entryTimerId){ clearInterval(entryTimerId); entryTimerId = null; }
+    entryRemaining = 0;
+  }
+
+  function triggerMotion(){
+    if(!armed){
+      log("Motion detected (system disarmed) — no action taken", "info");
+      return;
+    }
+    if(alarmActive) return;
+    if(motionActive){
+      log("Additional motion detected — countdown already running", "warn");
+      return;
+    }
+    motionActive = true;
+    entryRemaining = ENTRY_DELAY;
+    log(`⚠ Motion detected while armed — ${ENTRY_DELAY}s entry delay started`, "warn");
+    syncUI();
+    entryTimerId = setInterval(()=>{
+      entryRemaining--;
+      if(entryRemaining <= 0){
+        clearEntryTimer();
+        triggerAlarm("⏱ Entry delay expired with no valid code — ");
+        return;
+      }
+      syncUI();
+    }, 1000);
+  }
+
+  function triggerAlarm(prefix){
+    clearEntryTimer();
+    motionActive = false;
+    alarmActive = true;
+    startSiren();
+    log((prefix||"") + "🚨 ALARM TRIGGERED — intrusion detected!", "bad");
+    syncUI();
+  }
+
+  function onKey(k){
+    if(!armed) return;
+    playKeyTone();
+    if(k === "✕"){ entered = ""; syncUI(); return; }
+    if(k === "⌫"){ entered = entered.slice(0,-1); syncUI(); return; }
+    if(entered.length >= 4) return;
+    entered += k;
+    syncUI();
+    if(entered.length === 4){
+      setTimeout(()=>checkCode(), 150);
+    }
+  }
+
+  function checkCode(){
+    if(entered === passcode){
+      playSuccess();
+      fullDisarm(alarmActive ? "✅ Correct code — alarm silenced, system disarmed"
+                : motionActive ? "✅ Correct code — access granted, system disarmed"
+                : "✅ Correct code — system disarmed");
+    } else {
+      failedAttempts++;
+      playError();
+      log(`❌ Incorrect code entered (attempt ${failedAttempts}/${MAX_ATTEMPTS})`, "bad");
+      entered = "";
+      if(failedAttempts >= MAX_ATTEMPTS){
+        failedAttempts = 0;
+        triggerAlarm("🔒 Too many incorrect attempts — ");
+      } else {
+        syncUI();
+      }
+    }
+  }
+
+  // ---------- Auto motion demo mode ----------
+  function scheduleAutoMotion(){
+    clearAutoMotion();
+    autoMotionTimerId = setInterval(()=>{
+      if(autoMotion.checked && armed && !motionActive && !alarmActive){
+        triggerMotion();
+      }
+    }, 1000);
+  }
+  function clearAutoMotion(){
+    if(autoMotionTimerId){ clearInterval(autoMotionTimerId); }
+  }
+  // simple random gate inside the 1s tick so it doesn't fire every second
+  let autoCooldown = 0;
+  setInterval(()=>{
+    if(autoMotion.checked && armed && !motionActive && !alarmActive){
+      autoCooldown--;
+      if(autoCooldown <= 0){
+        triggerMotion();
+        autoCooldown = 8 + Math.floor(Math.random()*14); // next trigger in 8-22s
+      }
+    }
+  }, 1000);
+
+  // ---------- Passcode change ----------
+  changeCodeBtn.addEventListener('click', ()=>{
+    const cur = curCodeIn.value.trim();
+    const nw = newCodeIn.value.trim();
+    const cf = confirmCodeIn.value.trim();
+    if(armed){ log("Disarm the system before changing the passcode", "warn"); return; }
+    if(cur !== passcode){ log("Passcode change failed — current code incorrect", "bad"); return; }
+    if(!/^\d{4}$/.test(nw)){ log("Passcode change failed — new code must be 4 digits", "bad"); return; }
+    if(nw !== cf){ log("Passcode change failed — confirmation does not match", "bad"); return; }
+    passcode = nw;
+    curCodeIn.value = ""; newCodeIn.value = ""; confirmCodeIn.value = "";
+    log("Passcode updated successfully", "ok");
+  });
+
+  // ---------- Wire buttons ----------
+  armBtn.addEventListener('click', armSystem);
+  motionBtn.addEventListener('click', triggerMotion);
+  resetBtn.addEventListener('click', ()=>{
+    fullDisarm("— demo reset —");
+    logList.innerHTML = "";
+    log("Console reset. System disarmed, default passcode restored to 1234.", "info");
+    passcode = "1234";
+  });
+
+  // ---------- Init ----------
+  log("Console online. Default passcode is 1234. Arm the system to begin.", "info");
+  syncUI();
+})();
+</script>
+</body>
+</html>
